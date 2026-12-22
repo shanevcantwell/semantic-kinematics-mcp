@@ -65,6 +65,9 @@ class BulkEmbedder:
     """
     Resumable, batched bulk embedder over an :class:`EmbeddingAdapter`.
 
+    Deliberately retry-free; recovery is idempotent re-invocation over
+    checkpoint resume — supervisor owns restarts.
+
     Args:
         adapter: The embedding backend. Sub-chunk vectors are L2-normalized
             before averaging, so the adapter need not return unit vectors; the
