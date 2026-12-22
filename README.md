@@ -78,19 +78,7 @@ Path resolution is environment-driven (no hardcoded home directories — issue #
 
 ## MCP Tools
 
-9 tools over JSON-RPC (stdio). Full request/response schemas and return-field tables are in **[ARCHITECTURE.md → Tool reference](docs/ARCHITECTURE.md#tool-reference)**.
-
-| Tool | Description |
-|------|-------------|
-| `embed_text` | Embedding vector for text |
-| `calculate_drift` | Cosine distance between two texts |
-| `classify_document` | Similarity-based document classification |
-| `analyze_trajectory` | Velocity / acceleration / curvature metrics for a passage |
-| `compare_trajectories` | Fitness score comparing two passages structurally |
-| `analyze_axis_alignment` | Project a passage onto a caller-defined axis, z-scored against a background null |
-| `model_status` | Backend state (type, model, dimensions, cache) |
-| `model_load` | Load a backend *(slated for removal under ADR-003)* |
-| `model_unload` | Unload model, free memory *(slated for removal under ADR-003)* |
+Full request/response schemas and return-field tables are in **[ARCHITECTURE.md → Tool reference](docs/ARCHITECTURE.md#tool-reference)**.
 
 ### Configure in Claude Code
 
@@ -107,7 +95,7 @@ Path resolution is environment-driven (no hardcoded home directories — issue #
 
 ## Bulk Embedding a Corpus
 
-`BulkEmbedder` (`semantic_kinematics/embeddings/bulk.py`) turns an ordered text/ID corpus into vectors at scale. For thought-vault data, text and `chunk_id` now come through TVI's verified canonical DB query door; generic/non-TVI JSONL remains an explicit supported input mode. The embedder wraps any backend and adds **windowed crash-resume** (it streams prep + embed in windows of `prep_window` items, default 256 — checkpointing each embedded item to JSONL, so an interrupted run re-preps only the not-yet-checkpointed remainder and the *whole* run, prep included, reconstructs from the checkpoint rather than restarting from scratch), **token-aware batching** (packs requests under a token budget), **sub-chunking with vector averaging** (splits over-long items, averages the piece vectors), and **backoff retries**.
+`BulkEmbedder` (`semantic_kinematics/embeddings/bulk.py`) turns an ordered text/ID corpus into vectors at scale. For thought-vault data, text and `chunk_id` now come through TVI's verified canonical DB query door; generic/non-TVI JSONL remains an explicit supported input mode. The embedder wraps any backend and adds **windowed crash-resume** (it streams prep + embed in windows of `prep_window` items, default 256 — checkpointing each embedded item to JSONL, so an interrupted run re-preps only the not-yet-checkpointed remainder and the *whole* run, prep included, reconstructs from the checkpoint rather than restarting from scratch), **token-aware batching** (packs requests under a token budget), **sub-chunking with vector averaging** (splits over-long items, averages the piece vectors).
 
 Canonical TVI input (repeat `--input-key` to combine explicit acquisition legs):
 

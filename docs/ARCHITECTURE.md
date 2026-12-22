@@ -48,7 +48,7 @@ This is a layer **beneath** both the control-plane core and the data-plane. It i
 
 **What lives here:** `semantic_kinematics/mcp/server.py`.
 
-The server dispatches JSON-RPC tool calls to the command modules. This is the sole authorized point of entry into the control-plane core. The contracted tool surface is currently ten tools: `embed_text`, `calculate_drift`, `classify_document`, `analyze_trajectory`, `compare_trajectories`, `analyze_axis_alignment`, `model_status`, `model_load`, `model_unload`, `initialize_direction`.
+The server dispatches JSON-RPC tool calls to the command modules. This is the sole authorized point of entry into the control-plane core.
 
 **Rules:**
 - All control-plane consumer access to analysis primitives passes through this surface.
@@ -107,12 +107,9 @@ Current scope: llauncher manages llama-server (GGUF) processes. The `nv_embed` p
   │  CONTROL-PLANE CORE           │                         │
   │  (stateless analysis target)  │                         │
   │                               │                         │
-  │  mcp/commands/                │                         │
-  │    embeddings.py              │                         │
-  │    trajectory.py              │                         │
-  │    classification.py          │                         │
-  │    axis_alignment.py          │                         │
-  │    model.py                   │                         │
+  │  mcp/commands/ —              │                         │
+  │  one tool-contributor per     │                         │
+  │  module                       │                         │
   └───────────────┬───────────────┘                         │
                   │ uses substrate                          │ uses substrate
                   │                                         │
@@ -124,12 +121,8 @@ Current scope: llauncher manages llama-server (GGUF) processes. The `nv_embed` p
                                   ▼
                   ┌───────────────────────────────┐
                   │  EMBEDDING ADAPTER            │
-                  │  embeddings/                  │
-                  │    base.py ← EmbeddingAdapter │
-                  │    nv_embed_adapter.py        │
-                  │    lmstudio.py                │
-                  │    sentence_transformers_      │
-                  │      adapter.py               │
+                  │  embeddings/ —                │
+                  │  ABC + backends; see module   │
                   └───────────────┬───────────────┘
                                   │ adapter calls
                                   ▼
@@ -168,7 +161,7 @@ The `EmbeddingAdapter` ABC (`embeddings/base.py`) is the single interface used t
 
 The adapter layer is a **shared substrate** beneath both the control-plane core and the data plane — not itself a contracted core, and not subject to the MCP-sole-contract rule. That rule scopes to `mcp/commands/` (the analysis primitives). The adapter substrate is the foundation on which those primitives and bulk data-plane jobs both rest.
 
-`BulkEmbedder` (ADR-002, `embeddings/bulk.py` on `feat/embedding-engine`) wraps any `EmbeddingAdapter` and adds checkpoint/resume, sub-chunking with vector averaging, token-aware batching, and backoff retries. It is a data-plane application on the shared substrate: it invokes no analysis primitive from `mcp/commands/` and crosses no contract boundary. ADR-003's control-plane/data-plane split is the source of this scoping — it defines what the control-plane invariant covers and what lies outside its scope. If a bulk job needed analysis results (e.g. drift scoring on embedded chunks), it would re-enter through the MCP contract like any other consumer.
+`BulkEmbedder` (ADR-002, `embeddings/bulk.py` on `feat/embedding-engine`) wraps any `EmbeddingAdapter` and adds checkpoint/resume, sub-chunking with vector averaging, token-aware batching. It is a data-plane application on the shared substrate: it invokes no analysis primitive from `mcp/commands/` and crosses no contract boundary. ADR-003's control-plane/data-plane split is the source of this scoping — it defines what the control-plane invariant covers and what lies outside its scope. If a bulk job needed analysis results (e.g. drift scoring on embedded chunks), it would re-enter through the MCP contract like any other consumer.
 
 `model_name` is a canonical model identity, not a backend label (ADR-002, Decision 2). The axis-alignment null cache is keyed by `model_name`; a mismatch causes an explicit refusal. This only works if the same underlying model served through different transports produces the same `model_name` string — the unified adapter is where that contract is enforced.
 
@@ -206,7 +199,7 @@ Concrete examples of violations versus their valid forms:
 | ADR-002: Unified embedding adapter | One `EmbeddingAdapter` ABC for all backends; `BulkEmbedder` for batch corpus work; canonical `model_name` as model identity (not backend label); closes the normalization inconsistency across backends | `docs/ADRs/proposed/ADR-002-unified-embedding-adapter.md` |
 | ADR-003: Stateless MCP control-plane | Removes `StateManager` statefulness; makes each tool call self-contained with per-call model selection; removes `model_load`/`model_unload`; delegates all server lifecycle to llauncher; forces the UI to own its cache client-side — the ADR that directly closes Violation 1 and Violation 2 above | `docs/ADRs/proposed/ADR-003-stateless-mcp-contract.md` |
 
-All three ADRs are status **Proposed**. None has been implemented. The stateless target described in this document is partly aspirational; the current conformance section above is the accurate description of where the code stands today.
+The stateless target described in this document is partly aspirational; the current conformance section above is the accurate description of where the code stands today.
 
 ---
 
@@ -246,7 +239,7 @@ generic/non-TVI JSONL (explicit mode only) ────────────�
 
 Until that trigger fires, the exception remains explicit and owned; it does not weaken the canonical query-door rule for migrated text/ID consumers.
 
-- **BulkEmbedder (`embeddings/bulk.py`):** wraps any `EmbeddingAdapter`; adds windowed, self-describing checkpoint/resume (a sidecar `<checkpoint>.meta.json` records `model_name` + `dimensions`, and resume fails loud on a model/dim mismatch rather than merging incompatible vectors — #16), token-aware batching, sub-chunking with vector averaging, and backoff retries. It streams prep + embed in windows of `prep_window` items (default 256) rather than prepping the whole corpus up front, so a restart re-preps only the not-yet-checkpointed remainder — the entire run (prep included) reconstructs from the checkpoint, not just the embedding step. Driven by `scripts/embed_corpus.py` (see README → *Bulk Embedding a Corpus* for the CLI; backend chosen via `--backend`, not `EMBEDDING_BACKEND`). It is a data-plane application on the shared substrate — it invokes no `mcp/commands/` primitive and crosses no contract boundary. If a bulk job needs analysis results, it re-enters through the MCP contract like any other consumer.
+- **BulkEmbedder (`embeddings/bulk.py`):** wraps any `EmbeddingAdapter`; adds windowed, self-describing checkpoint/resume (a sidecar `<checkpoint>.meta.json` records `model_name` + `dimensions`, and resume fails loud on a model/dim mismatch rather than merging incompatible vectors — #16), token-aware batching, sub-chunking with vector averaging. It streams prep + embed in windows of `prep_window` items (default 256) rather than prepping the whole corpus up front, so a restart re-preps only the not-yet-checkpointed remainder — the entire run (prep included) reconstructs from the checkpoint, not just the embedding step. Driven by `scripts/embed_corpus.py` (see README → *Bulk Embedding a Corpus* for the CLI; backend chosen via `--backend`, not `EMBEDDING_BACKEND`). It is a data-plane application on the shared substrate — it invokes no `mcp/commands/` primitive and crosses no contract boundary. If a bulk job needs analysis results, it re-enters through the MCP contract like any other consumer.
 - **Run wrappers:** `scripts/embed_status.py` reports `done failed pending total` for a (corpus, checkpoint) pair — the truthful completion signal, since `embed_corpus.py` exits 0 even when items are marked `_failed`. `scripts/embed_full_corpus.sh` is the recommended way to run a full corpus: a resumable wrapper that auto-restarts on crash, decides completion from the success count (via `embed_status.py`) rather than the process exit code, and defaults to `nv_embed`-appropriate token budgets (8000/8000).
 - **Downstream:** the vectors feed the axis-alignment **background null** (z-scores are meaningless without one — `scripts/build_axis_null.py` builds it, keyed by `model_name`) and any other analysis.
 
@@ -254,7 +247,7 @@ Until that trigger fires, the exception remains explicit and owned; it does not 
 
 ## Tool reference
 
-Request/response schemas for the nine contracted MCP tools. All tools return errors as `{ "error": "..." }`.
+Request/response schemas for the contracted MCP tools. All tools return errors as `{ "error": "..." }`.
 
 ### embed_text
 
