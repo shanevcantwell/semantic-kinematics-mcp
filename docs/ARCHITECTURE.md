@@ -107,12 +107,9 @@ Current scope: llauncher manages llama-server (GGUF) processes. The `nv_embed` p
   │  CONTROL-PLANE CORE           │                         │
   │  (stateless analysis target)  │                         │
   │                               │                         │
-  │  mcp/commands/                │                         │
-  │    embeddings.py              │                         │
-  │    trajectory.py              │                         │
-  │    classification.py          │                         │
-  │    axis_alignment.py          │                         │
-  │    model.py                   │                         │
+  │  mcp/commands/ —              │                         │
+  │  one tool-contributor per     │                         │
+  │  module                       │                         │
   └───────────────┬───────────────┘                         │
                   │ uses substrate                          │ uses substrate
                   │                                         │
@@ -124,12 +121,8 @@ Current scope: llauncher manages llama-server (GGUF) processes. The `nv_embed` p
                                   ▼
                   ┌───────────────────────────────┐
                   │  EMBEDDING ADAPTER            │
-                  │  embeddings/                  │
-                  │    base.py ← EmbeddingAdapter │
-                  │    nv_embed_adapter.py        │
-                  │    lmstudio.py                │
-                  │    sentence_transformers_      │
-                  │      adapter.py               │
+                  │  embeddings/ —                │
+                  │  ABC + backends; see module   │
                   └───────────────┬───────────────┘
                                   │ adapter calls
                                   ▼
