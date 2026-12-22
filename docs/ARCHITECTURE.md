@@ -247,119 +247,18 @@ Until that trigger fires, the exception remains explicit and owned; it does not 
 
 ## Tool reference
 
-Request/response schemas for the contracted MCP tools. All tools return errors as `{ "error": "..." }`.
+Schemas live in code and are served at runtime by MCP `tools/list` — the single schema mint; this section keeps only what the protocol cannot carry. All tools return errors as `{ "error": "..." }`.
 
-### embed_text
+### Reading the outputs
 
-```json
-{
-  "text": "string (required)",
-  "full_vector": "boolean (default: false)",
-  "model": "string (optional; currently informational only — the active backend is used regardless. Per-call model selection lands with ADR-003)"
-}
-```
+- **Drift bands** (`calculate_drift`): 0.0–0.1 very similar; 0.1–0.3 related; 0.3–0.5 moderate divergence; 0.5–0.7 different semantics; 0.7+ unrelated.
+- **Trajectory spikes** (`analyze_trajectory`): `acceleration_spikes` are pacing spikes above the threshold, each with position + isolation score. `deadpan_score` reads isolated spikes against a calm background (0–1); `heller_score` circular structure with deceleration (0–1); `circularity_score` semantic looping (sentence i resembles i-2); `tautology_density` high pairwise similarity with low net displacement.
+- **Fitness bands** (`compare_trajectories`): fitness — DTW on acceleration profiles, Pearson correlation, spike position/count matching — is lower-is-closer: < 0.3 excellent structural match; 0.3–0.5 good match, some rhythm deviation; 0.5–0.7 moderate, structure present but weak; > 0.7 poor match.
+- **Axis alignment** (`analyze_axis_alignment`): a background null is **required** — z-scores are meaningless without it (build one per backend with `scripts/build_axis_null.py`). `position_zscores` are per-sentence positions on the axis, in sigma vs the null; `axis_drift` the net signed march along the axis (`z_last − z_first`); `axis_straightness` the discipline of the march (1.0 = straight, 0.0 = oscillation). Pole separation (`‖e₊ − e₋‖`) firing "axis underdetermined" means the anchors embed too close for the axis to mean anything.
 
-Returns `embedding_preview` (first 10 dimensions) by default; set `full_vector: true` for the complete vector.
+### Direction probes
 
-### calculate_drift
-
-```json
-{ "text_a": "string (required)", "text_b": "string (required)" }
-```
-
-Returns `drift` (0.0–1.0+) and `interpretation`:
-
-| Range | Meaning |
-|-------|---------|
-| 0.0–0.1 | Very similar |
-| 0.1–0.3 | Related |
-| 0.3–0.5 | Moderate divergence |
-| 0.5–0.7 | Different semantics |
-| 0.7+ | Unrelated |
-
-### classify_document
-
-```json
-{
-  "content": "string (required, truncated to 2000 chars)",
-  "categories": { "category-a": "Description or exemplar text", "category-b": "..." },
-  "threshold": "number (default: 0.85)"
-}
-```
-
-Returns `best_match`, `similarity`, `confident` (boolean), `all_similarities`.
-
-### analyze_trajectory
-
-```json
-{
-  "text": "string (required, 2+ sentences)",
-  "acceleration_threshold": "number (default: 0.3)",
-  "include_sentences": "boolean (default: false)"
-}
-```
-
-| Field | Description |
-|-------|-------------|
-| `n_sentences` | Sentence count |
-| `mean_velocity` | Average pacing between sentences |
-| `velocity_variance` | Pacing consistency |
-| `mean_acceleration` | Average rhythm change |
-| `max_acceleration` | Largest pacing spike |
-| `acceleration_spikes` | Spikes above threshold, with position + isolation score |
-| `deadpan_score` | Isolated spikes against calm background (0–1) |
-| `heller_score` | Circular structure with deceleration (0–1) |
-| `circularity_score` | Semantic looping (sentence i resembles i-2) |
-| `tautology_density` | High pairwise similarity + low net displacement |
-
-### compare_trajectories
-
-```json
-{
-  "golden_text": "string (required)",
-  "synthetic_text": "string (required)",
-  "acceleration_threshold": "number (default: 0.3)"
-}
-```
-
-Fitness (lower = closer match): DTW on acceleration profiles, Pearson correlation, spike position/count matching.
-
-| Fitness | Meaning |
-|---------|---------|
-| < 0.3 | Excellent structural match |
-| 0.3–0.5 | Good match, some rhythm deviation |
-| 0.5–0.7 | Moderate — structure present but weak |
-| > 0.7 | Poor match |
-
-### analyze_axis_alignment
-
-```json
-{
-  "text": "string (required, 2+ sentences)",
-  "anchor_positive": "string (required, newline-separated exemplars, averaged)",
-  "anchor_negative": "string (optional; defaults to the background-null mean)",
-  "background_ref": "string (path to a null manifest; defaults to env AXIS_NULL_MANIFEST)",
-  "min_pole_separation": "number (default: 0.05)",
-  "include_sentences": "boolean (default: false)"
-}
-```
-
-A background null is **required** — z-scores are meaningless without it. Build one per backend with `scripts/build_axis_null.py`.
-
-| Field | Description |
-|-------|-------------|
-| `position_zscores` | Per-sentence position on the axis, in sigma vs the null |
-| `axis_drift` | Net signed march along the axis (`z_last − z_first`) |
-| `axis_straightness` | Discipline of the march (1.0 = straight, 0.0 = oscillation) |
-| `mean_zscore` | Mean axis position across the passage |
-| `pole_separation` | `‖e₊ − e₋‖`; "axis underdetermined" fires if anchors embed too close |
-| `null_count` | Background embeddings the null was built from |
-
-### model_status / model_load / model_unload
-
-- `model_status` — backend state (type, model name, dimensions, cache size). No parameters.
-- `model_load` — `{ "backend": "nv_embed | lmstudio | sentence_transformers", "options": "object (optional)" }`. *Slated for removal under ADR-003.*
-- `model_unload` — unload current model, clear cache, free GPU memory. No parameters. *Slated for removal under ADR-003.*
+The direction-probe family (ADR-SKM-008) measures the presence of a functional pattern across a frozen corpus. `initialize_direction` binds two artifact references — a seedset (`<pattern_id>.seedset.json`) and a corpus calibration (`<slug>.calibration.json`) — and refuses the pair unless the seedset's embedding model id and vector-memmap sha match the calibration's. The validated axis persists as a self-describing `functional-direction` artifact carrying a verdict (`usable` | `under-determined` | `leakage-suspected`), and the projection tools refuse a non-`usable` direction unless the caller passes an explicit override. Identity chains forward: projection artifacts are keyed by direction-sha + memmap-sha, and rate-table artifacts record threshold, achieved precision, and source shas — downstream artifacts are regenerated from these, never authored. The rate threshold is D5-calibrated: the projection z at which held-out seed-vs-negative precision reaches the target (default 0.9), computed from the direction artifact's held-out projections unless an explicit threshold is supplied.
 
 ---
 
