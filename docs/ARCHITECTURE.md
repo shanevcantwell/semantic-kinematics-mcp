@@ -48,7 +48,7 @@ This is a layer **beneath** both the control-plane core and the data-plane. It i
 
 **What lives here:** `semantic_kinematics/mcp/server.py`.
 
-The server dispatches JSON-RPC tool calls to the command modules. This is the sole authorized point of entry into the control-plane core. The contracted tool surface is currently ten tools: `embed_text`, `calculate_drift`, `classify_document`, `analyze_trajectory`, `compare_trajectories`, `analyze_axis_alignment`, `model_status`, `model_load`, `model_unload`, `initialize_direction`.
+The server dispatches JSON-RPC tool calls to the command modules. This is the sole authorized point of entry into the control-plane core.
 
 **Rules:**
 - All control-plane consumer access to analysis primitives passes through this surface.
@@ -254,7 +254,7 @@ Until that trigger fires, the exception remains explicit and owned; it does not 
 
 ## Tool reference
 
-Request/response schemas for the nine contracted MCP tools. All tools return errors as `{ "error": "..." }`.
+Request/response schemas for the contracted MCP tools. All tools return errors as `{ "error": "..." }`.
 
 ### embed_text
 

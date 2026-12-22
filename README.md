@@ -78,19 +78,7 @@ Path resolution is environment-driven (no hardcoded home directories — issue #
 
 ## MCP Tools
 
-9 tools over JSON-RPC (stdio). Full request/response schemas and return-field tables are in **[ARCHITECTURE.md → Tool reference](docs/ARCHITECTURE.md#tool-reference)**.
-
-| Tool | Description |
-|------|-------------|
-| `embed_text` | Embedding vector for text |
-| `calculate_drift` | Cosine distance between two texts |
-| `classify_document` | Similarity-based document classification |
-| `analyze_trajectory` | Velocity / acceleration / curvature metrics for a passage |
-| `compare_trajectories` | Fitness score comparing two passages structurally |
-| `analyze_axis_alignment` | Project a passage onto a caller-defined axis, z-scored against a background null |
-| `model_status` | Backend state (type, model, dimensions, cache) |
-| `model_load` | Load a backend *(slated for removal under ADR-003)* |
-| `model_unload` | Unload model, free memory *(slated for removal under ADR-003)* |
+Full request/response schemas and return-field tables are in **[ARCHITECTURE.md → Tool reference](docs/ARCHITECTURE.md#tool-reference)**.
 
 ### Configure in Claude Code
 
