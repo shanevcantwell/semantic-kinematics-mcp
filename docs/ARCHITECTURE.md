@@ -206,7 +206,7 @@ Concrete examples of violations versus their valid forms:
 | ADR-002: Unified embedding adapter | One `EmbeddingAdapter` ABC for all backends; `BulkEmbedder` for batch corpus work; canonical `model_name` as model identity (not backend label); closes the normalization inconsistency across backends | `docs/ADRs/proposed/ADR-002-unified-embedding-adapter.md` |
 | ADR-003: Stateless MCP control-plane | Removes `StateManager` statefulness; makes each tool call self-contained with per-call model selection; removes `model_load`/`model_unload`; delegates all server lifecycle to llauncher; forces the UI to own its cache client-side — the ADR that directly closes Violation 1 and Violation 2 above | `docs/ADRs/proposed/ADR-003-stateless-mcp-contract.md` |
 
-All three ADRs are status **Proposed**. None has been implemented. The stateless target described in this document is partly aspirational; the current conformance section above is the accurate description of where the code stands today.
+The stateless target described in this document is partly aspirational; the current conformance section above is the accurate description of where the code stands today.
 
 ---
 
